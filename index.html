@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Income Expense Calculator</title>
+  <script src="app.js" defer></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-300 min-h-screen flex justify-center items-center p-4">
+
+  <div class="w-full max-w-3xl bg-white shadow-lg rounded-lg p-6">
+    <h1 class="text-2xl font-bold text-center mb-6">Income Expense Calculator</h1>
+
+    <!-- Totals -->
+    <div class="grid grid-cols-3 gap-4 text-center mb-6">
+      <div class="bg-green-100 p-4 rounded-xl">
+        <p class="text-lg font-semibold">Income</p>
+        <p id="total-income" class="text-green-600 font-bold">0</p>
+      </div>
+      <div class="bg-red-100 p-4 rounded-lg">
+        <p class="text-lg font-semibold">Expense</p>
+        <p id="total-expense" class="text-red-600 font-bold">0</p>
+      </div>
+      <div class="bg-blue-200 p-4 rounded-lg">
+        <p class="text-lg font-semibold">Balance</p>
+        <p id="net-balance" class="text-blue-700 font-bold">0</p>
+      </div>
+    </div>
+
+    <!-- Form -->
+    <form id="entry-form" class="flex flex-col gap-4 mb-6">
+      <input id="desc" type="text" placeholder="Description" class="border rounded-lg p-2 w-full" required>
+      <input id="amount" type="number" placeholder="Amount" class="border rounded-lg p-2 w-full" required>
+      
+      <div class="flex gap-4 bg-blue-100">
+        <label class="flex items-center gap-2">
+          <input type="radio" name="type" value="income" required> Income
+        </label>
+        <label class="flex items-center gap-2">
+          <input type="radio" name="type" value="expense"> Expense
+        </label>
+      </div>
+
+      <div class="flex gap-4">
+        <button type="submit" class="bg-blue-500 text-white px-4 py-2 rounded-lg">Save</button>
+        <button type="reset" class="bg-gray-400 text-white px-4 py-2 rounded-lg">Reset</button>
+      </div>
+    </form>
+
+    <!-- Filters -->
+    <div class="flex gap-4 mb-4 bg-blue-100">
+     
+      <label><input type="radio" name="filter" value="all" checked> All</label>
+      <label><input type="radio" name="filter" value="income"> Income</label>
+      <label><input type="radio" name="filter" value="expense"> Expense</label>
+    </div>
+
+    <!-- List -->
+    <ul id="entry-list" class="divide-y divide-gray-200"></ul>
+  </div>
+<script>
+
+var form = document.getElementById("entry-form");
+var descInput = document.getElementById("desc");
+var amountInput = document.getElementById("amount");
+var entryList = document.getElementById("entry-list");
+
+var totalIncomeEl = document.getElementById("total-income");
+var totalExpenseEl = document.getElementById("total-expense");
+var netBalanceEl = document.getElementById("net-balance");
+
+var filterRadios = document.getElementsByName("filter");
+
+var entries = [];
+var editId = null;
+
+function saveToLocal() {
+  localStorage.setItem("entries", JSON.stringify(entries));
+}
+
+function loadFromLocal() {
+  var stored = localStorage.getItem("entries");
+  if (stored) {
+    entries = JSON.parse(stored);
+  }
+}
+
+function calculateTotals() {
+  var income = 0, expense = 0;
+  for (var i = 0; i < entries.length; i++) {
+    if (entries[i].type === "income") {
+      income += entries[i].amount;
+    } else {
+      expense += entries[i].amount;
+    }
+  }
+  totalIncomeEl.textContent = income;
+  totalExpenseEl.textContent = expense;
+  netBalanceEl.textContent = income - expense;
+}
+
+function renderEntries() {
+  var filter = "all";
+  for (var i = 0; i < filterRadios.length; i++) {
+    if (filterRadios[i].checked) {
+      filter = filterRadios[i].value;
+    }
+  }
+
+  entryList.innerHTML = "";
+
+  for (var j = 0; j < entries.length; j++) {
+    var en = entries[j];
+    if (filter !== "all" && en.type !== filter) continue;
+
+    var li = document.createElement("li");
+    li.className = "flex justify-between items-center py-2";
+
+    var text = document.createElement("span");
+    text.textContent = en.desc + " - " + en.amount + " (" + en.type + ")";
+    li.appendChild(text);
+
+    var btns = document.createElement("div");
+    btns.className = "flex gap-2";
+
+    var editBtn = document.createElement("button");
+    editBtn.textContent = "Edit";
+    editBtn.className = "bg-yellow-400 px-2 py-1 rounded";
+    editBtn.setAttribute("data-id", en.id);
+    editBtn.onclick = function (e) {
+      var id = e.target.getAttribute("data-id");
+      startEdit(id);
+    };
+
+    var delBtn = document.createElement("button");
+    delBtn.textContent = "Delete";
+    delBtn.className = "bg-red-500 text-white px-2 py-1 rounded";
+    delBtn.setAttribute("data-id", en.id);
+    delBtn.onclick = function (e) {
+      var id = e.target.getAttribute("data-id");
+      deleteEntry(id);
+    };
+
+    btns.appendChild(editBtn);
+    btns.appendChild(delBtn);
+    li.appendChild(btns);
+
+    entryList.appendChild(li);
+  }
+
+  calculateTotals();
+}
+
+function startEdit(id) {
+  for (var i = 0; i < entries.length; i++) {
+    if (entries[i].id == id) {
+      descInput.value = entries[i].desc;
+      amountInput.value = entries[i].amount;
+      var radios = document.getElementsByName("type");
+      for (var j = 0; j < radios.length; j++) {
+        radios[j].checked = radios[j].value === entries[i].type;
+      }
+      editId = id;
+      break;
+    }
+  }
+}
+
+function deleteEntry(id) {
+  entries = entries.filter(function (en) {
+    return en.id != id;
+  });
+  saveToLocal();
+  renderEntries();
+}
+
+form.addEventListener("submit", function (e) {
+  e.preventDefault();
+
+  var desc = descInput.value.trim();
+  var amount = parseFloat(amountInput.value);
+  var type = "";
+  var radios = document.getElementsByName("type");
+  for (var i = 0; i < radios.length; i++) {
+    if (radios[i].checked) type = radios[i].value;
+  }
+
+  if (!desc || isNaN(amount) || !type) return;
+
+  if (editId) {
+    for (var j = 0; j < entries.length; j++) {
+      if (entries[j].id == editId) {
+        entries[j].desc = desc;
+        entries[j].amount = amount;
+        entries[j].type = type;
+      }
+    }
+    editId = null;
+  } else {
+    var newEntry = {
+      id: Date.now(),
+      desc: desc,
+      amount: amount,
+      type: type
+    };
+    entries.unshift(newEntry);
+  }
+
+  saveToLocal();
+  renderEntries();
+  form.reset();
+});
+
+for (var i = 0; i < filterRadios.length; i++) {
+  filterRadios[i].addEventListener("change", function () {
+    renderEntries();
+  });
+}
+
+loadFromLocal();
+renderEntries();
+</script>
+</body>
+</html>
